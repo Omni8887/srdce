@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Pre Barborku</title>
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Napísané v hviezdach.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Napísané v hviezdach ❤">
+<meta property="og:description" content="Pulz, ktorý sa zmení na srdce.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>❤️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --pink:#ff4d78;
+  --ivory:#f6ecee;
+  --mono:'JetBrains Mono', ui-monospace, monospace;
+  --serif:'Cormorant Garamond', Georgia, serif;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+
+body{
+  background:#000;
+  color:var(--ivory);
+  font-family:var(--serif);
+  overflow:hidden;
+  overscroll-behavior:none;
+  touch-action:manipulation;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+}
+
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+/* ── nápis nad pulzom ── */
+.ecg-label{
+  position:fixed;
+  left:0;right:0;
+  top:max(7vh, calc(44px + env(safe-area-inset-top)));
+  text-align:center;
+  z-index:3;
+  padding:0 16px;
+  font-family:var(--mono);
+  font-size:clamp(.54rem,2.2vw,.62rem);
+  font-weight:300;
+  letter-spacing:.3em;
+  text-transform:uppercase;
+  color:rgba(246,236,238,.42);
+  opacity:0;
+  transition:opacity 1.2s ease;
+  pointer-events:none;
+}
+.phase-ecg .ecg-label{opacity:1}
+.phase-morph .ecg-label{opacity:0;transition:opacity .6s ease}
+
+/* ── text vnútri srdca ── */
+.reveal{
+  position:fixed;
+  left:50%;
+  top:44%;
+  transform:translate(-50%,-50%);
+  width:min(72vw, 50vmin, 340px);
+  text-align:center;
+  z-index:3;
+  pointer-events:none;
+}
+
+.reveal .names{
+  font-family:var(--serif);
+  font-style:italic;
+  font-weight:400;
+  font-size:clamp(1.45rem,6.2vw,2.7rem);
+  line-height:1.16;
+  letter-spacing:.03em;
+  color:#fff;
+  text-shadow:0 0 26px rgba(255,77,120,.55);
+  opacity:0;
+  transform:translateY(10px);
+  transition:opacity 1.8s ease, transform 1.8s cubic-bezier(.2,.8,.3,1);
+}
+
+.reveal .sub{
+  margin-top:12px;
+  font-family:var(--serif);
+  font-weight:300;
+  font-size:clamp(.6rem,2.4vw,.86rem);
+  letter-spacing:.28em;
+  text-transform:uppercase;
+  color:rgba(246,236,238,.66);
+  opacity:0;
+  transform:translateY(8px);
+  transition:opacity 1.8s ease .5s, transform 1.8s ease .5s;
+}
+
+@media (min-width:600px){
+  .reveal .sub{letter-spacing:.42em;margin-top:14px}
+}
+
+.phase-heart .reveal .names,
+.phase-heart .reveal .sub{opacity:1;transform:translateY(0)}
+
+/* ── spodný odkaz ── */
+.footer{
+  position:fixed;
+  left:0;right:0;
+  bottom:calc(max(9vh,76px) + env(safe-area-inset-bottom));
+  text-align:center;
+  z-index:3;
+  padding:0 20px;
+  pointer-events:none;
+  font-family:var(--mono);
+  font-size:clamp(.56rem,2.2vw,.62rem);
+  font-weight:300;
+  letter-spacing:.24em;
+  text-transform:uppercase;
+  color:rgba(255,77,120,.6);
+  opacity:0;
+  transition:opacity 2s ease 1.6s;
+}
+.phase-heart .footer{opacity:1}
+
+/* ── tlačidlo znova ── */
+.replay{
+  position:fixed;
+  left:50%;
+  bottom:calc(max(3.5vh,20px) + env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  z-index:4;
+  padding:13px 26px;
+  min-height:44px;
+  border:1px solid rgba(255,77,120,.32);
+  border-radius:999px;
+  background:rgba(255,77,120,.07);
+  color:rgba(246,236,238,.8);
+  font-family:var(--mono);
+  font-size:.62rem;
+  font-weight:300;
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  cursor:pointer;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 1.4s ease 2.6s, background .3s ease;
+}
+.phase-heart .replay{opacity:1;pointer-events:auto}
+.replay:hover{background:rgba(255,77,120,.18)}
+.replay:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="ecg-label">&#9829; Láska je v kóde &#9829;</div>
+
+<div class="reveal">
+  <div class="names" id="names">Dobré ránko,<br>Bajka</div>
+  <div class="sub" id="sub">Napísané v hviezdach</div>
+</div>
+
+<div class="footer">— tvoj Peter</div>
+
+<button class="replay" id="replay">Prehrať znova</button>
+
+<script>
+(() => {
+
+  /* ══════════ ČO SA DÁ MENIŤ ══════════ */
+  const SMALL = Math.min(window.innerWidth, window.innerHeight) < 520;
+  const PARTICLES = SMALL ? 190 : 260;   // počet častíc v obryse srdca
+  const PETALS    = SMALL ? 14  : 22;    // padajúce lupene
+  const BEAT_MS   = 1100;                // tempo tlkotu
+
+  /* časová os v milisekundách */
+  const T = {
+    ecgStart:   700,
+    ecgDur:    3000,
+    morphStart: 4100,
+    morphDur:   1900,
+  };
+  T.heartStart = T.morphStart + T.morphDur;
+
+  /* ══════════ CANVAS ══════════ */
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  let W, H, DPR, S;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    cv.width = W * DPR;
+    cv.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    S = Math.min(W, H) / 44;
+    buildStars();
+  }
+
+  /* ══════════ ŽIARIACA ČASTICA ══════════
+     Predkreslím si jednu do pomocného plátna a potom ju už len
+     kopírujem — je to násobne rýchlejšie než shadowBlur.        */
+  function makeSprite(h, s, l) {
+    const size = 64;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+    grad.addColorStop(0,    `hsla(${h},${s}%,${Math.min(l+28,96)}%,1)`);
+    grad.addColorStop(0.22, `hsla(${h},${s}%,${l}%,.85)`);
+    grad.addColorStop(0.5,  `hsla(${h},${s}%,${l}%,.28)`);
+    grad.addColorStop(1,    `hsla(${h},${s}%,${l}%,0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    return c;
+  }
+  const SPRITES = [
+    makeSprite(345, 92, 60),   // ružová
+    makeSprite(18,  92, 62),   // teplá oranžová
+    makeSprite(350, 40, 88),   // takmer biela
+  ];
+
+  /* ══════════ HVIEZDY ══════════ */
+  let stars = [];
+  function buildStars() {
+    stars = [];
+    /* na mobile by pri čistom prepočte na plochu ostalo ~20 hviezd */
+    const n = Math.max(70, Math.min(240, Math.round((W * H) / 7000)));
+    for (let i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() < .9 ? Math.random() * 1 + .3 : Math.random() * 1.6 + 1,
+        a: .2 + Math.random() * .5,
+        tw: Math.random() * Math.PI * 2,
+        sp: .6 + Math.random() * 1.4
+      });
+    }
+  }
+
+  /* ══════════ KRIVKA EKG ══════════
+     Súčet Gaussových vĺn — P, Q, R, S, T.
+     Vracia výchylku −1..1, kde kladná je nahor.               */
+  function ecgWave(p) {
+    const g = (x, c, w) => Math.exp(-Math.pow((x - c) / w, 2));
+    let v = 0;
+    v += 0.07 * g(p, 0.300, 0.020);   // P vlna
+    v -= 0.05 * g(p, 0.346, 0.007);   // Q
+    v += 1.00 * g(p, 0.368, 0.0068);  // R — hlavný hrot
+    v -= 0.62 * g(p, 0.392, 0.0090);  // S — prepad
+    v += 0.14 * g(p, 0.470, 0.026);   // T vlna
+    return v;
+  }
+
+  function ecgPoint(p) {
+    /* Na výšku sa čiara roztiahne skoro cez celú šírku a hrot sa
+       zníži — inak by z toho bola tenká ihla cez pol obrazovky. */
+    const portrait = H > W;
+    const w = W * (portrait ? 0.88 : 0.72);
+    const amp = Math.min(w * 0.46, H * 0.28);
+    const x = (W - w) / 2 + p * w;
+    const y = H * 0.44 - ecgWave(p) * amp;
+    return { x, y };
+  }
+
+  /* ══════════ OBRYS SRDCA ══════════
+     Body rozložím rovnomerne podľa dĺžky oblúka, inak by sa
+     hromadili v špičke a v zárezoch boli diery.                */
+  function heartXY(t) {
+    return {
+      x: 16 * Math.pow(Math.sin(t), 3),
+      y: -(13 * Math.cos(t) - 5 * Math.cos(2*t)
+         - 2 * Math.cos(3*t) - Math.cos(4*t)) - 2.6
+    };
+  }
+
+  function heartOutline(n) {
+    const SAMP = 3000;
+    const pts = [], cum = [0];
+    for (let i = 0; i <= SAMP; i++) pts.push(heartXY(i / SAMP * Math.PI * 2));
+    for (let i = 1; i <= SAMP; i++) {
+      const dx = pts[i].x - pts[i-1].x, dy = pts[i].y - pts[i-1].y;
+      cum.push(cum[i-1] + Math.hypot(dx, dy));
+    }
+    const total = cum[SAMP];
+    const out = [];
+    let j = 0;
+    for (let k = 0; k < n; k++) {
+      const target = total * k / n;
+      while (j < SAMP && cum[j+1] < target) j++;
+      out.push(pts[j]);
+    }
+    return out;
+  }
+
+  /* ══════════ ČASTICE ══════════ */
+  let parts = [];
+  function buildParts() {
+    const outline = heartOutline(PARTICLES);
+    parts = outline.map((h, i) => {
+      const p = i / PARTICLES;
+      const src = ecgPoint(Math.random());        // odkiaľ priletí
+      const n = (Math.random() - .5) * 1.1;       // rozostrenie od krivky
+      return {
+        hx: h.x + n, hy: h.y + n,
+        sx: src.x, sy: src.y,
+        sprite: SPRITES[Math.random() < .58 ? 0 : (Math.random() < .6 ? 1 : 2)],
+        size: 7 + Math.random() * 13,
+        tw: Math.random() * Math.PI * 2,
+        twSp: .8 + Math.random() * 1.8,
+        delay: p * 700 + Math.random() * 350       // sweep zľava doprava
+      };
+    });
+  }
+
+  /* ══════════ LUPENE ══════════ */
+  let petals = [];
+  function buildPetals() {
+    petals = [];
+    for (let i = 0; i < PETALS; i++) petals.push(newPetal(true));
+  }
+  function newPetal(spread) {
+    return {
+      x: Math.random() * W,
+      y: spread ? Math.random() * H : -40,
+      vy: 24 + Math.random() * 42,
+      vx: (Math.random() - .5) * 26,
+      rot: Math.random() * Math.PI * 2,
+      rotSp: (Math.random() - .5) * 1.2,
+      len: 9 + Math.random() * 15,
+      alpha: .35 + Math.random() * .45,
+      hue: 340 + Math.random() * 18
+    };
+  }
+
+  /* ══════════ TLKOT ══════════ */
+  function beat(ph) {
+    const g = (x, c, w) => Math.exp(-Math.pow((x - c) / w, 2));
+    return g(ph, 0, 0.05) + 0.5 * g(ph, 0.20, 0.045);
+  }
+
+  const easeInOut = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+  const clamp01 = v => v < 0 ? 0 : (v > 1 ? 1 : v);
+
+  /* ══════════ FÁZY ══════════ */
+  let t0 = performance.now();
+  let phase = '';
+  function setPhase(p) {
+    if (phase === p) return;
+    phase = p;
+    document.body.className = 'phase-' + p;
+  }
+
+  /* ══════════ VYKRESLENIE ══════════ */
+  function drawStars(now) {
+    for (const s of stars) {
+      const a = s.a * (0.55 + 0.45 * Math.sin(now / 1000 * s.sp + s.tw));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawECG(progress, fade) {
+    if (progress <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.lineJoin = ctx.lineCap = 'round';
+
+    /* dva ťahy: široký rozmazaný pod ním, ostrý navrchu */
+    for (const pass of [{w: 9, a: .22, c: '#ff2f60'}, {w: 2.6, a: 1, c: '#ff5f85'}]) {
+      ctx.globalAlpha = fade * pass.a;
+      ctx.strokeStyle = pass.c;
+      ctx.lineWidth = pass.w;
+      ctx.beginPath();
+      const steps = 2400;
+      for (let i = 0; i <= steps; i++) {
+        const p = i / steps;
+        if (p > progress) break;
+        const pt = ecgPoint(p);
+        i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+    }
+
+    /* svetelná hlava na konci čiary */
+    if (progress < 1) {
+      const head = ecgPoint(progress);
+      ctx.globalAlpha = fade;
+      ctx.drawImage(SPRITES[2], head.x - 26, head.y - 26, 52, 52);
+    }
+    ctx.restore();
+  }
+
+  function drawGlow(alpha, pulse) {
+    const cx = W / 2, cy = H * 0.44;
+    const r = 15 * S * pulse;
+    const g = ctx.createRadialGradient(cx, cy + r * .15, 0, cx, cy + r * .15, r);
+    g.addColorStop(0,   `rgba(190,18,52,${.42 * alpha})`);
+    g.addColorStop(.45, `rgba(120,8,32,${.24 * alpha})`);
+    g.addColorStop(1,   'rgba(40,0,10,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r * 1.2, cy - r * 1.2, r * 2.4, r * 2.4);
+  }
+
+  function drawParticles(now, morph, pulse, alpha) {
+    const cx = W / 2, cy = H * 0.44;
+    for (const p of parts) {
+      const k = easeInOut(clamp01((morph * (T.morphDur + 1050) - p.delay) / T.morphDur));
+
+      const hx = cx + p.hx * S * pulse;
+      const hy = cy + p.hy * S * pulse;
+      const x = p.sx + (hx - p.sx) * k;
+      const y = p.sy + (hy - p.sy) * k;
+
+      const tw = 0.72 + 0.28 * Math.sin(now / 1000 * p.twSp + p.tw);
+      const sz = p.size * tw * (0.45 + 0.55 * k) * (S / 8);
+
+      ctx.globalAlpha = alpha * (0.35 + 0.65 * k) * tw;
+      ctx.drawImage(p.sprite, x - sz / 2, y - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawPetals(dt, alpha) {
+    for (const p of petals) {
+      p.y += p.vy * dt;
+      p.x += p.vx * dt;
+      p.rot += p.rotSp * dt;
+      if (p.y > H + 50) Object.assign(p, newPetal(false));
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.globalAlpha = p.alpha * alpha;
+      ctx.fillStyle = `hsl(${p.hue}, 78%, 62%)`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.len * .42, p.len, 0, 0, 6.2832);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ══════════ SLUČKA ══════════ */
+  let last = performance.now();
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, .05);
+    last = now;
+    const e = now - t0;
+
+    ctx.clearRect(0, 0, W, H);
+    drawStars(now);
+
+    const ecgProg  = clamp01((e - T.ecgStart) / T.ecgDur);
+    const morphRaw = clamp01((e - T.morphStart) / T.morphDur);
+    const heartIn  = clamp01((e - T.heartStart) / 1400);
+
+    if (e > T.morphStart - 200) setPhase(morphRaw > .55 ? 'heart' : 'morph');
+    else if (e > T.ecgStart) setPhase('ecg');
+
+    const pulse = 1 + 0.05 * beat((e % BEAT_MS) / BEAT_MS) * heartIn;
+
+    if (heartIn > 0) drawGlow(heartIn, pulse);
+
+    /* čiara sa rozpúšťa presne vtedy, keď častice odlietajú */
+    const lineFade = 1 - clamp01((e - T.morphStart) / 700);
+    if (lineFade > 0) drawECG(ecgProg, lineFade);
+
+    if (morphRaw > 0) drawParticles(now, morphRaw, pulse, 1);
+    if (heartIn > 0) drawPetals(dt, heartIn);
+
+    requestAnimationFrame(frame);
+  }
+
+  /* ══════════ ŠTART ══════════ */
+  function start() {
+    resize();
+    buildParts();
+    buildPetals();
+    t0 = performance.now();
+    last = t0;
+    phase = '';
+    document.body.className = '';
+  }
+
+  /* Na mobile sa pri scrolle schováva adresný riadok a prehliadač
+     hlási resize aj keď sa šírka nezmenila. Prestavovať častice
+     uprostred premeny by spôsobilo viditeľný skok, takže ich
+     obnovujem len keď sa naozaj zmenila šírka alebo ešte nezačala. */
+  function onResize() {
+    const prevW = W;
+    resize();
+    const widthChanged = Math.abs(W - prevW) > 2;
+    if (widthChanged || performance.now() - t0 < T.morphStart) buildParts();
+  }
+
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
+  document.getElementById('replay').addEventListener('click', start);
+
+  start();
+  requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>
